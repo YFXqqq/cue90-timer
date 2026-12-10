@@ -1,0 +1,49 @@
+plugins {
+    id 'com.android.application'
+}
+
+// 网页版是唯一源文件，构建前自动复制进 assets，避免两份代码走样
+def htmlSrc = rootProject.file('../随机提示音.html')
+
+android {
+    namespace 'com.cue90.timer'
+    compileSdk 36
+
+    defaultConfig {
+        applicationId "com.cue90.timer"
+        minSdk 24
+        targetSdk 34
+        versionCode 1
+        versionName "1.0"
+    }
+
+    buildTypes {
+        debug {
+            minifyEnabled false
+        }
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.debug
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    lint {
+        abortOnError false
+    }
+}
+
+tasks.register('copyWeb', Copy) {
+    from(htmlSrc) {
+        rename { 'index.html' }
+    }
+    into layout.projectDirectory.dir('src/main/assets')
+}
+
+tasks.named('preBuild').configure {
+    dependsOn 'copyWeb'
+}

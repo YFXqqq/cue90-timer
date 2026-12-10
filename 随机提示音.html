@@ -1,0 +1,1029 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f6f3ec">
+<title>随机提示音 · 90-10-20</title>
+<style>
+  :root{
+    --bg:#f6f3ec; --card:#fffdf9; --line:#e7e1d4; --ink:#2a2723; --muted:#8d8678;
+    --focus:#2f7a68; --micro:#c07a34; --brk:#6f6591; --accent:var(--focus);
+  }
+  body[data-phase="focus"]{--accent:var(--focus)}
+  body[data-phase="micro"]{--accent:var(--micro)}
+  body[data-phase="brk"]{--accent:var(--brk)}
+  body[data-phase="idle"],body[data-phase="done"]{--accent:#a8a094}
+
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%}
+  body{
+    margin:0; color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+    background:radial-gradient(130% 90% at 50% -10%, #fffefb 0%, var(--bg) 52%, #ece4d5 100%);
+    display:flex; justify-content:center; padding:26px 16px 44px;
+    min-height:100%; transition:background .5s;
+  }
+  .wrap{width:100%;max-width:432px}
+
+  header{text-align:center;margin-bottom:18px}
+  h1{font-size:19px;font-weight:600;letter-spacing:.06em;margin:0 0 6px}
+  .sub{font-size:12px;color:var(--muted);letter-spacing:.12em;margin:0}
+
+  .card{
+    background:var(--card); border:1px solid var(--line); border-radius:26px;
+    padding:26px 22px 22px; box-shadow:0 18px 40px -28px rgba(70,60,40,.45), 0 1px 0 #fff inset;
+  }
+
+  .ringbox{position:relative;width:252px;height:252px;margin:0 auto}
+  svg.ring{width:100%;height:100%;transform:rotate(-90deg);display:block}
+  .track{fill:none;stroke:#eee8dc;stroke-width:9}
+  .prog{fill:none;stroke:var(--accent);stroke-width:9;stroke-linecap:round;
+        transition:stroke-dashoffset .18s linear, stroke .4s}
+
+  .center{
+    position:absolute;inset:0;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;gap:6px;pointer-events:none;
+  }
+  .phase{font-size:12.5px;letter-spacing:.22em;color:var(--accent);font-weight:600;
+         transition:color .3s;text-indent:.22em}
+  .time{font-size:46px;font-weight:300;line-height:1;letter-spacing:.01em;
+        font-variant-numeric:tabular-nums;font-feature-settings:"tnum"}
+  .hint{font-size:11.5px;color:var(--muted);letter-spacing:.03em;max-width:170px;
+        text-align:center;line-height:1.5}
+
+  .btns{display:flex;gap:10px;margin-top:22px}
+  button{
+    font-family:inherit;font-size:14.5px;border-radius:14px;cursor:pointer;
+    padding:13px 18px;border:1px solid transparent;transition:transform .12s,opacity .2s,background .2s;
+    letter-spacing:.05em;
+  }
+  button:active{transform:scale(.975)}
+  .primary{flex:1;background:var(--accent);color:#fff;font-weight:600;
+           box-shadow:0 10px 22px -14px var(--accent);transition:background .4s,box-shadow .4s}
+  .ghost{background:#fff;border-color:var(--line);color:#6c6659;min-width:96px}
+  .ghost[disabled]{opacity:.35;pointer-events:none}
+  .test{width:100%;margin-top:10px;background:transparent;border:1px dashed var(--line);
+        color:var(--muted);font-size:12.5px;padding:9px}
+
+  .panel{margin-top:14px;background:var(--card);border:1px solid var(--line);
+         border-radius:20px;padding:6px 18px;box-shadow:0 12px 30px -26px rgba(70,60,40,.4)}
+  .row{display:flex;align-items:center;justify-content:space-between;gap:12px;
+       padding:12px 0;border-bottom:1px solid #f2ecdf;font-size:13px;color:#5f5a4f}
+  .row:last-child{border-bottom:none}
+  .row label{letter-spacing:.03em}
+  .row .val{font-size:12px;color:var(--muted);min-width:52px;text-align:right;
+            font-variant-numeric:tabular-nums}
+  .slider{display:flex;align-items:center;gap:10px}
+  .sec{font-size:10.5px;letter-spacing:.2em;color:#b6ac9a;padding:12px 0 2px;text-indent:.2em}
+  .sec:first-child{padding-top:2px}
+  select{font-family:inherit;font-size:13px;color:var(--ink);background:#fbf8f1;
+         border:1px solid var(--line);border-radius:10px;padding:7px 10px;outline:none}
+  input[type=range]{width:118px;accent-color:var(--focus);height:20px}
+
+  .stats{display:flex;gap:10px;margin-top:14px}
+  .stat{flex:1;background:var(--card);border:1px solid var(--line);border-radius:18px;
+        padding:14px 16px;box-shadow:0 10px 26px -24px rgba(70,60,40,.4)}
+  .stat b{display:block;font-size:22px;font-weight:500;font-variant-numeric:tabular-nums;line-height:1.2}
+  .stat span{font-size:11px;color:var(--muted);letter-spacing:.1em}
+
+  .note{margin:16px 4px 0;font-size:11px;color:#a09889;line-height:1.7;text-align:center}
+
+  @media (max-width:380px){
+    .row{gap:8px;font-size:12.5px}
+    .row label{font-size:12.5px;white-space:nowrap}
+    input[type=range]{width:90px}
+    .row .val{min-width:34px}
+    select{font-size:12.5px;padding:6px 8px}
+  }
+
+  /* 闭眼遮罩 */
+  .veil{
+    position:fixed;inset:0;background:rgba(18,16,14,.955);z-index:9;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;
+    opacity:0;pointer-events:none;transition:opacity .28s ease;
+  }
+  .veil.show{opacity:1;pointer-events:auto}
+  .veilnum{font-size:86px;font-weight:200;color:#f4efe4;line-height:1;
+           font-variant-numeric:tabular-nums;letter-spacing:.02em}
+  .veiltxt{font-size:13px;color:#8d8574;letter-spacing:.28em;text-indent:.28em}
+  .veilsub{font-size:11px;color:#5c564b;letter-spacing:.16em;margin-top:6px}
+  @keyframes breathe{0%,100%{opacity:.35;transform:scale(.96)}50%{opacity:.9;transform:scale(1.04)}}
+  .pulse{width:9px;height:9px;border-radius:50%;background:#8d8574;animation:breathe 3.4s ease-in-out infinite}
+</style>
+</head>
+<body data-phase="idle">
+<div class="wrap">
+  <header>
+    <h1>随机提示音</h1>
+    <p class="sub">90 · 10 · 20 专注法</p>
+  </header>
+
+  <section class="card">
+    <div class="ringbox">
+      <svg class="ring" viewBox="0 0 252 252">
+        <circle class="track" cx="126" cy="126" r="112"></circle>
+        <circle class="prog" id="prog" cx="126" cy="126" r="112"></circle>
+      </svg>
+      <div class="center">
+        <div class="phase" id="phase">待开始</div>
+        <div class="time" id="time">90:00</div>
+        <div class="hint" id="hint">点「开始」进入第一轮</div>
+      </div>
+    </div>
+
+    <div class="btns">
+      <button class="primary" id="toggle">开始</button>
+      <button class="ghost" id="skip" disabled>提前结束</button>
+    </div>
+    <button class="test" id="test">试听提示音</button>
+  </section>
+
+  <section class="panel">
+    <div class="sec">声音</div>
+    <div class="row">
+      <label>提示音间隔</label>
+      <select id="selCue">
+        <option value="2,4">2 – 4 分钟</option>
+        <option value="3,5" selected>3 – 5 分钟</option>
+        <option value="5,8">5 – 8 分钟</option>
+      </select>
+    </div>
+    <div class="row">
+      <label>提示音色</label>
+      <select id="selSound">
+        <option value="bell">钟声</option>
+        <option value="chime">三音铃</option>
+        <option value="drop">水滴</option>
+        <option value="wood">木鱼</option>
+        <option value="marimba">马林巴</option>
+      </select>
+    </div>
+    <div class="row">
+      <label>提示音量</label>
+      <div class="slider">
+        <input type="range" id="vol" min="0" max="100" value="65">
+        <span class="val" id="volVal">65</span>
+      </div>
+    </div>
+    <div class="row">
+      <label>背景噪音</label>
+      <select id="selNoise">
+        <option value="off">关闭</option>
+        <option value="brown">棕噪音（低沉）</option>
+        <option value="pink">粉噪音（柔）</option>
+        <option value="white">白噪音（嘶）</option>
+        <option value="rain">雨声</option>
+      </select>
+    </div>
+    <div class="row">
+      <label>噪音音量</label>
+      <div class="slider">
+        <input type="range" id="volNoise" min="0" max="100" value="35">
+        <span class="val" id="noiseVal">35</span>
+      </div>
+    </div>
+    <div class="row">
+      <label>后台保活</label>
+      <select id="selKeep">
+        <option value="on">开启（熄屏也能响）</option>
+        <option value="off">关闭</option>
+      </select>
+    </div>
+    <div class="row">
+      <label>微休息报时</label>
+      <select id="selRest">
+        <option value="ticks">最后 3 秒滴答 + 结束音</option>
+        <option value="end">只响结束音</option>
+        <option value="off">关闭</option>
+      </select>
+    </div>
+
+    <div class="sec">时长</div>
+    <div class="row">
+      <label>专注块</label>
+      <select id="selFocus">
+        <option value="60">60 分钟</option>
+        <option value="90" selected>90 分钟</option>
+        <option value="120">120 分钟</option>
+      </select>
+    </div>
+    <div class="row">
+      <label>大休息</label>
+      <select id="selBreak">
+        <option value="15">15 分钟</option>
+        <option value="20" selected>20 分钟</option>
+        <option value="25">25 分钟</option>
+      </select>
+    </div>
+    <div class="row">
+      <label>微休息</label>
+      <select id="selMicro">
+        <option value="10" selected>10 秒</option>
+        <option value="15">15 秒</option>
+        <option value="20">20 秒</option>
+      </select>
+    </div>
+  </section>
+
+  <div class="stats">
+    <div class="stat"><b id="stRounds">0</b><span>今日完成轮数</span></div>
+    <div class="stat"><b id="stMin">0</b><span>今日专注分钟</span></div>
+  </div>
+
+  <p class="note">听到提示音就闭眼，最后三声滴答是倒数，两声上行为睁眼信号。<br>背景噪音只在专注和微休息时响，大休息自动静音。<br>熄屏或切后台也照常发声，不用盯着屏幕。</p>
+</div>
+
+<div class="veil" id="veil">
+  <div class="veilnum" id="veilNum">10</div>
+  <div class="veiltxt">闭眼 · 什么都别做</div>
+  <div class="veilsub" id="veilSub">让大脑重放刚才的内容</div>
+  <div class="veilsub" style="margin-top:36px;color:#7d7566;opacity:.85">轻触屏幕可提前睁眼</div>
+</div>
+
+<script>
+"use strict";
+
+/* ---------------- 配置 ---------------- */
+const DEF = { cueMin:3, cueMax:5, sound:"bell", vol:0.65, focusMin:90, brkMin:20, microSec:10,
+              noise:"off", noiseVol:0.35, keepalive:true, restCue:"ticks" };
+const SKEY = "cue90.settings.v1";
+const TKEY = "cue90.stats.v1";
+
+let CFG = Object.assign({}, DEF);
+try{
+  const raw = localStorage.getItem(SKEY);
+  if(raw) CFG = Object.assign(CFG, JSON.parse(raw));
+}catch(e){}
+
+const focusMs = () => CFG.focusMin * 60000;
+const brkMs   = () => CFG.brkMin   * 60000;
+const microMs = () => CFG.microSec * 1000;
+
+/* ---------------- 今日统计 ---------------- */
+function todayKey(){ const d=new Date(); return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate(); }
+let stats = { date: todayKey(), rounds:0, minutes:0 };
+try{
+  const raw = localStorage.getItem(TKEY);
+  if(raw){
+    const o = JSON.parse(raw);
+    if(o && o.date === stats.date) stats = o;
+  }
+}catch(e){}
+function saveStats(){ try{ localStorage.setItem(TKEY, JSON.stringify(stats)); }catch(e){} }
+function saveCfg(){ try{ localStorage.setItem(SKEY, JSON.stringify(CFG)); }catch(e){} }
+
+/* ---------------- 安卓原生桥 ----------------
+   在 APK 里由 WebView 注入；纯网页打开时为 null，走 WebAudio 那套。 */
+const NAT = (typeof window.AndroidNative !== "undefined" && window.AndroidNative) ? window.AndroidNative : null;
+const NATIVE_AUDIO = !!NAT;
+
+/* ---------------- 音频合成 ---------------- */
+let actx=null, master=null, noiseBuf=null;
+
+function audio(){
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if(!AC) return null;
+  if(!actx){
+    try{
+      actx = new AC();
+      master = actx.createGain();
+      master.gain.value = Math.max(0.001, CFG.vol);
+      master.connect(actx.destination);
+    }catch(e){ actx = null; master = null; return null; }
+  }
+  if(actx.state === "suspended"){ actx.resume(); }
+  return actx;
+}
+function noise(){
+  if(!noiseBuf){
+    const len = Math.floor(actx.sampleRate * 0.4);
+    noiseBuf = actx.createBuffer(1, len, actx.sampleRate);
+    const d = noiseBuf.getChannelData(0);
+    for(let i=0;i<len;i++) d[i] = Math.random()*2-1;
+  }
+  return noiseBuf;
+}
+function env(g, t0, a, d, peak){
+  g.gain.setValueAtTime(0.0001, t0);
+  g.gain.exponentialRampToValueAtTime(Math.max(0.0002, peak), t0 + a);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + a + d);
+}
+function beep(freq, type, t0, dur, peak, glideTo){
+  const o = actx.createOscillator(), g = actx.createGain();
+  o.type = type;
+  o.frequency.setValueAtTime(freq, t0);
+  if(glideTo) o.frequency.exponentialRampToValueAtTime(glideTo, t0 + dur * 0.85);
+  o.connect(g); g.connect(master);
+  env(g, t0, 0.006, dur, peak);
+  o.start(t0); o.stop(t0 + dur + 0.1);
+  o._gain = g;
+  return o;
+}
+function woodHit(t0){
+  const n = actx.createBufferSource(); n.buffer = noise();
+  const bp = actx.createBiquadFilter(); bp.type="bandpass"; bp.frequency.value=1500; bp.Q.value=1.8;
+  const g = actx.createGain();
+  n.connect(bp); bp.connect(g); g.connect(master);
+  env(g, t0, 0.002, 0.075, 0.5);
+  n.start(t0); n.stop(t0 + 0.14);
+  const b = beep(190, "triangle", t0, 0.055, 0.22, 120);
+  return [n, b];
+}
+
+/* 所有发声函数都接受绝对音频时间 t0，返回节点数组以便取消 */
+function cueNodes(t0){
+  const out = [];
+  const p = (f, ty, t, d, pk, gl) => out.push(beep(f, ty, t, d, pk, gl));
+  switch(CFG.sound){
+    case "chime":
+      p(659.25,"sine",t0,      0.85,0.22);
+      p(987.77,"sine",t0+0.13, 1.05,0.17);
+      p(1318.5,"sine",t0+0.26, 1.30,0.11);
+      break;
+    case "drop":
+      p(1500,"sine",t0,0.30,0.30,480);
+      p(750,"sine",t0+0.05,0.22,0.10,300);
+      break;
+    case "wood":
+      out.push.apply(out, woodHit(t0));
+      break;
+    case "marimba":
+      p(523.25,"triangle",t0,0.42,0.28);
+      p(1046.5,"sine",t0,0.26,0.09);
+      break;
+    default: // bell
+      p(880,"sine",t0,1.55,0.30);
+      p(1320,"sine",t0,1.05,0.13);
+      p(2640,"sine",t0,0.45,0.045);
+  }
+  return out;
+}
+function resumeNodes(t0){
+  // 「睁眼」信号：两声上行，明显区别于提示音
+  return [ beep(783.99,"sine",t0,0.32,0.14),
+           beep(1174.7,"sine",t0+0.11,0.55,0.11) ];
+}
+function tickNodes(t0){
+  // 倒数滴答：又短又轻，只用来数拍子
+  return [ beep(1567.98,"sine",t0,0.045,0.055) ];
+}
+function endNodes(t0){
+  return [ beep(659.25,"sine",t0,     0.9,0.22),
+           beep(880,"sine",   t0+0.20,1.0,0.20),
+           beep(1318.5,"sine",t0+0.40,1.4,0.13) ];
+}
+
+function playCue(){
+  if(!audio()) return;
+  cueNodes(actx.currentTime + 0.01);
+}
+function playResume(){
+  if(!audio()) return;
+  resumeNodes(actx.currentTime + 0.01);
+}
+function playBreakEnd(){
+  if(!audio()) return;
+  endNodes(actx.currentTime + 0.01);
+}
+
+/* ---------------- 提前排程（后台/熄屏靠这个发声） ----------------
+   声音一旦排进音频线程，即使 JS 定时器被冻结也会准时响。
+   队列覆盖到本轮专注结束，外加一声「本轮结束」提示。            */
+const SCHED = { nodes: [], items: [] };
+let schedActive = false;
+
+function cancelScheduled(){
+  SCHED.nodes.forEach(n => {
+    try{ n.stop(0); }catch(e){}
+    try{ n.disconnect(); }catch(e){}
+    try{ if(n._gain) n._gain.disconnect(); }catch(e){}
+  });
+  SCHED.nodes = [];
+  SCHED.items = [];
+  schedActive = false;
+}
+
+/* 提示音时间表：一律用「专注时间」计（微休息不计入），
+   Web 与安卓原生共用同一份，保证铃声和闭眼提示完全对齐。 */
+function buildCues(fromFocusUsed){
+  const arr = [];
+  let t = fromFocusUsed;
+  let guard = 0;
+  while(guard++ < 60){
+    t += randCue();
+    if(t > S.focusTarget - 600) break;
+    arr.push(Math.round(t));
+  }
+  return arr;
+}
+
+// 把「专注时间」换算成「从现在起的毫秒偏移」，含中间那些 10 秒微休息
+function cueWallOffsets(max){
+  const micro = microMs();
+  const out = [];
+  for(let i = 0; i < S.cues.length && out.length < (max || 99); i++){
+    const o = (S.cues[i] - S.focusUsed) + micro * i;
+    if(o > 120) out.push(Math.round(o));
+  }
+  return out;
+}
+
+function scheduleAhead(){
+  cancelScheduled();
+  schedActive = false;
+  if(NATIVE_AUDIO) return;                    // 安卓：交给原生服务发声
+  if(!actx || actx.state !== "running") return;
+  if(S.phase !== "focus" || S.paused) return;
+
+  const nowT = actx.currentTime;
+  const leftFocus = Math.max(0, S.focusTarget - S.focusUsed) / 1000;
+  if(leftFocus <= 0.5) return;
+  const focusEnd = nowT + leftFocus;
+
+  const offs = cueWallOffsets(14);
+  for(let i = 0; i < offs.length; i++){
+    const t = nowT + offs[i] / 1000;
+    if(t > focusEnd - 0.5) break;
+    SCHED.nodes.push.apply(SCHED.nodes, cueNodes(t));
+    SCHED.items.push({ at: t, kind: "cue" });
+    // 微休息的声音：最后 3 秒滴答 + 到点「睁眼」音
+    const restEnd = t + microMs() / 1000;
+    if(CFG.restCue === "ticks"){
+      for(let k = 3; k >= 1; k--){
+        SCHED.nodes.push.apply(SCHED.nodes, tickNodes(restEnd - k));
+      }
+    }
+    if(CFG.restCue !== "off"){
+      SCHED.nodes.push.apply(SCHED.nodes, resumeNodes(restEnd));
+      SCHED.items.push({ at: restEnd, kind: "resume" });
+    }
+  }
+  // 本轮结束的提示音
+  if(focusEnd - nowT > 2){
+    SCHED.nodes.push.apply(SCHED.nodes, endNodes(focusEnd));
+    SCHED.items.push({ at: focusEnd, kind: "end" });
+  }
+  schedActive = SCHED.items.length > 0;
+}
+
+// 安卓：把整张时间表交给原生服务，熄屏后由它按毫秒精确发声
+let natStarted = false;
+function pushNative(startIt){
+  if(!NAT) return;
+  try{
+    if(S.phase !== "focus" || S.paused){ NAT.update("[]"); return; }
+    const list = [];
+    const offs = cueWallOffsets();
+    const micro = microMs();
+    for(let i = 0; i < offs.length; i++){
+      list.push({ t: offs[i], k: "cue" });
+      const restEnd = offs[i] + micro;
+      if(CFG.restCue === "ticks"){
+        for(let k = 3; k >= 1; k--) list.push({ t: restEnd - k * 1000, k: "tick" });
+      }
+      if(CFG.restCue !== "off") list.push({ t: restEnd, k: "resume" });
+    }
+    const left = Math.round(Math.max(0, S.focusTarget - S.focusUsed) + micro * offs.length);
+    list.push({ t: left, k: "end" });
+    const json = JSON.stringify(list);
+    if(!natStarted || startIt){
+      NAT.start(json, CFG.sound, Math.round(CFG.vol * 100));
+      natStarted = true;
+    }else{
+      NAT.update(json);
+    }
+  }catch(e){}
+}
+
+function syncAudio(startIt){
+  if(NATIVE_AUDIO){ pushNative(startIt); return; }
+  scheduleAhead();
+}
+
+// 队列快用完就补排（后台标签页被节流到每分钟一次 tick 时靠这个续命）
+function maintainSchedule(){
+  if(!actx || actx.state !== "running") return;
+  if(S.phase !== "focus" || S.paused) return;
+  const nowT = actx.currentTime;
+  SCHED.items = SCHED.items.filter(it => it.at > nowT - 0.5);
+  const head = SCHED.items[0];
+  const imminent = head && (head.at - nowT) < 3;   // 快响的那一声别打断
+  if(SCHED.items.length < 4 && !imminent) scheduleAhead();
+}
+
+/* ---------------- 后台保活 ----------------
+   一段近乎无声的音频循环 + Media Session，让系统和浏览器把本页当成"正在播放媒体"，
+   锁屏/切后台时不会冻结音频线程。                                         */
+let keepEl = null, keepOn = false;
+
+function silentWavUrl(){
+  const sr = 8000, sec = 2, n = sr * sec * 2;        // 16bit mono
+  const buf = new ArrayBuffer(44 + n);
+  const dv = new DataView(buf);
+  const wr = (o, s) => { for(let i=0;i<s.length;i++) dv.setUint8(o+i, s.charCodeAt(i)); };
+  wr(0,"RIFF"); dv.setUint32(4, 36+n, true); wr(8,"WAVE"); wr(12,"fmt ");
+  dv.setUint32(16,16,true); dv.setUint16(20,1,true); dv.setUint16(22,1,true);
+  dv.setUint32(24,sr,true); dv.setUint32(28,sr*2,true); dv.setUint16(32,2,true); dv.setUint16(34,16,true);
+  wr(36,"data"); dv.setUint32(40,n,true);
+  for(let i=0;i<n/2;i++) dv.setInt16(44+i*2, (i%2) ? 1 : -1, true);   // ±1 LSB，绝对静音反而不保活
+  return URL.createObjectURL(new Blob([buf], { type:"audio/wav" }));
+}
+
+function keepAlive(){
+  if(NATIVE_AUDIO) return;          // 安卓由前台服务保活，不需要这段静音音频
+  if(CFG.keepalive === false){ stopKeepAlive(); return; }
+  if(keepEl){
+    if(keepEl.paused) keepEl.play().catch(()=>{});
+    return;
+  }
+  try{
+    keepEl = new Audio(silentWavUrl());
+    keepEl.loop = true;
+    keepEl.volume = 0.02;
+    keepEl.setAttribute("playsinline","");
+    keepEl.play().then(() => { keepOn = true; setMediaSession(); }).catch(()=>{});
+  }catch(e){}
+}
+
+function stopKeepAlive(){
+  if(keepEl){ try{ keepEl.pause(); }catch(e){} }
+  keepOn = false;
+}
+
+function setMediaSession(){
+  try{
+    if(!("mediaSession" in navigator) || typeof MediaMetadata === "undefined") return;
+    navigator.mediaSession.metadata = new MediaMetadata({
+      title: "随机提示音 · 专注中",
+      artist: "90-10-20 专注法",
+      album: "随机提示音"
+    });
+    const h = (a, fn) => { try{ navigator.mediaSession.setActionHandler(a, fn); }catch(e){} };
+    h("play",  () => { if(S.paused || S.phase==="idle" || S.phase==="done") pauseToggle(); });
+    h("pause", () => { if(!S.paused) pauseToggle(); });
+    h("stop",  () => { if(S.phase!=="idle" && S.phase!=="done") skipPhase(); });
+    h("nexttrack", () => { if(!el.skip.disabled) skipPhase(); });
+    navigator.mediaSession.playbackState = "playing";
+  }catch(e){}
+}
+
+/* ---------------- 背景噪音 ---------------- */
+const BUF = {};                 // 缓冲缓存，避免重复生成
+const TRIM = { white:1.0, pink:1.0, brown:1.0, rain:1.0 };
+let nSrc = null, nGain = null, nKind = null, previewTimer = null;
+
+function noiseLevel(){ return Math.max(0.0001, CFG.noiseVol * (TRIM[CFG.noise] || 1)); }
+
+function buildNoise(kind){
+  if(BUF[kind]) return BUF[kind];
+  const sr = actx.sampleRate, len = Math.floor(sr * 4);
+  const buf = actx.createBuffer(1, len, sr);
+  const d = buf.getChannelData(0);
+  // Paul Kellet 粉噪音滤波器状态
+  let b0=0,b1=0,b2=0, br=0;
+  for(let i=0;i<len;i++){
+    const w = Math.random()*2 - 1;
+    let v;
+    if(kind === "white"){
+      v = w * 0.30;
+    }else if(kind === "brown"){
+      br = (br + 0.02*w) / 1.02;
+      v = br * 3.2;
+    }else{
+      b0 = 0.99765*b0 + w*0.0990460;
+      b1 = 0.96300*b1 + w*0.2965164;
+      b2 = 0.57000*b2 + w*1.0526913;
+      v = (b0 + b1 + b2 + w*0.1848) * 0.11 * 0.9;
+      if(kind === "rain"){
+        const t = i / sr;
+        const env = 0.66 + 0.19*Math.sin(2*Math.PI*0.17*t) + 0.12*Math.sin(2*Math.PI*0.41*t + 1.3);
+        v = v * env * 1.3;
+      }
+    }
+    d[i] = Math.max(-1, Math.min(1, v));
+  }
+  BUF[kind] = buf;
+  return buf;
+}
+
+function fadeNoise(target, sec){
+  if(!nGain || !actx) return;
+  const t = actx.currentTime;
+  const g = nGain.gain;
+  try{ g.cancelScheduledValues(t); }catch(e){}
+  g.setValueAtTime(Math.max(0.0001, g.value), t);
+  g.linearRampToValueAtTime(Math.max(0.0001, target), t + sec);
+}
+
+function startNoise(){
+  if(CFG.noise === "off") return;
+  if(!audio()) return;
+  if(nSrc){
+    if(nKind === CFG.noise){ fadeNoise(noiseLevel(), 0.6); return; }
+    stopNoise(0.3);
+  }
+  const kind = CFG.noise;
+  const f1 = actx.createBiquadFilter(), f2 = actx.createBiquadFilter();
+  if(kind === "white"){ f1.type="highpass"; f1.frequency.value=80;  f2.type="lowpass"; f2.frequency.value=15000; }
+  else if(kind === "pink"){ f1.type="highpass"; f1.frequency.value=60; f2.type="lowpass"; f2.frequency.value=11000; }
+  else if(kind === "brown"){ f1.type="lowpass"; f1.frequency.value=1100; f2.type="highpass"; f2.frequency.value=35; }
+  else { f1.type="lowpass"; f1.frequency.value=6800; f2.type="highpass"; f2.frequency.value=260; }
+
+  nSrc = actx.createBufferSource();
+  nSrc.loop = true;
+  nSrc.buffer = buildNoise(kind);
+  nGain = actx.createGain();
+  nGain.gain.value = 0.0001;
+  nSrc.connect(f1); f1.connect(f2); f2.connect(nGain); nGain.connect(actx.destination);
+  nSrc.start();
+  nKind = kind;
+  fadeNoise(noiseLevel(), 1.2);
+}
+
+function stopNoise(sec){
+  if(!nSrc) return;
+  const fade = (sec === undefined) ? 0.6 : sec;
+  const src = nSrc, g = nGain;
+  fadeNoise(0.0001, fade);
+  nSrc = null; nGain = null; nKind = null;
+  setTimeout(() => { try{ src.stop(); }catch(e){} try{ g.disconnect(); }catch(e){} },
+             (fade + 0.2) * 1000);
+}
+
+// 噪音只在「专注 + 微休息」时响；大休息自动静音（让你真的离开桌子）
+function syncNoise(){
+  clearTimeout(previewTimer);   // 正式计时开始，取消空闲试听的自动关闭
+  const shouldPlay = CFG.noise !== "off" && !S.paused &&
+                     (S.phase === "focus" || S.phase === "micro");
+  if(shouldPlay) startNoise();
+  else stopNoise(S.phase === "brk" ? 1.8 : 0.5);
+}
+
+
+/* ---------------- 状态机 ---------------- */
+const S = {
+  phase:"idle",            // idle | focus | micro | brk | done
+  paused:false,
+  round:0,
+  focusUsed:0, focusTarget: focusMs(),
+  cues:[],                 // 本轮所有提示音的时间点（专注时间轴）
+  microLeft:0,
+  brkLeft:0, brkTarget: brkMs(),
+  lastTick:0
+};
+let timer = null;
+
+function now(){ return performance.now(); }
+function randCue(){
+  const a = CFG.cueMin*60000, b = CFG.cueMax*60000;
+  return a + Math.random()*(b-a);
+}
+function fmt(ms){
+  const s = Math.max(0, Math.ceil(ms/1000));
+  const m = Math.floor(s/60), r = s%60;
+  return String(m).padStart(2,"0") + ":" + String(r).padStart(2,"0");
+}
+function vibrate(p){ if(navigator.vibrate) navigator.vibrate(p); }
+
+function startRound(){
+  audio();
+  keepAlive();
+  S.phase = "focus"; S.paused = false;
+  S.round += 1;
+  S.focusUsed = 0; S.focusTarget = focusMs();
+  S.cues = buildCues(0);
+  S.lastTick = now();
+  if(!timer) timer = setInterval(tick, 100);
+  requestWake();
+  syncNoise();
+  syncAudio(true);
+  render();
+}
+
+function pauseToggle(){
+  if(S.phase==="idle" || S.phase==="done"){ startRound(); return; }
+  if(S.phase==="micro") return;   // 微休息不参与暂停，避免卡死
+  S.paused = !S.paused;
+  S.lastTick = now();
+  if(S.paused) releaseWake(); else requestWake();
+  if(S.paused){ cancelScheduled(); pushNative(); } else { syncAudio(); }
+  syncNoise();
+  render();
+}
+
+function toMicro(){
+  S.phase = "micro";
+  S.microLeft = microMs();
+  if(S.cues.length) S.cues.shift();          // 这一声已经响过了
+  if(!schedActive && !NATIVE_AUDIO) playCue();
+  vibrate([24,50,24]);
+  syncNoise();
+  render();
+}
+
+function backToFocus(){
+  S.phase = "focus";
+  if(!NATIVE_AUDIO && !schedActive) playResume();
+  syncNoise();
+  syncAudio();
+  render();
+}
+
+function toBreak(completed){
+  // 结算本轮专注时长
+  stats.minutes = Math.round((stats.minutes + S.focusUsed/60000) * 10) / 10;
+  if(completed) stats.rounds += 1;
+  saveStats();
+  const wasSched = schedActive;
+  cancelScheduled();
+  S.phase = "brk";
+  S.brkTarget = brkMs();
+  S.brkLeft = S.brkTarget;
+  pushNative();
+  if(completed && !wasSched && !NATIVE_AUDIO) playBreakEnd();
+  syncNoise();
+  render();
+}
+
+function finishBreak(){
+  S.phase = "done";
+  cancelScheduled();
+  pushNative();
+  if(NATIVE_AUDIO && NAT){ try{ NAT.stop(); }catch(e){} natStarted = false; }
+  if(!NATIVE_AUDIO) playBreakEnd();
+  vibrate([30,80,30,80,30]);
+  releaseWake();
+  syncNoise();
+  render();
+}
+
+function skipPhase(){
+  if(S.phase === "focus"){
+    toBreak(false);
+  }else if(S.phase === "micro"){
+    S.microLeft = 0; backToFocus();
+  }else if(S.phase === "brk"){
+    finishBreak();
+  }
+}
+
+let lastSchedTry = 0;
+
+function tick(){
+  const t = now();
+  let dt = t - S.lastTick;
+  S.lastTick = t;
+  if(dt < 0) dt = 0;
+  if(dt > 14400000) dt = 14400000;  // 熄屏/后台 4 小时以内按真实时间补齐
+
+  if(!S.paused){
+    if(S.phase === "focus"){
+      S.focusUsed += dt;
+      if(S.cues.length && S.focusUsed >= S.cues[0]) toMicro();
+      else if(S.focusUsed >= S.focusTarget) toBreak(true);
+    }else if(S.phase === "micro"){
+      S.microLeft -= dt;
+      if(S.microLeft <= 0) backToFocus();
+    }else if(S.phase === "brk"){
+      S.brkLeft -= dt;
+      if(S.brkLeft <= 0) finishBreak();
+    }
+  }
+
+  // 网页版：音频上下文刚恢复时排程会失败；队列见底时也要补（每 2 秒最多一次）
+  if(!NATIVE_AUDIO && t - lastSchedTry > 2000){
+    lastSchedTry = t;
+    if(!schedActive) scheduleAhead();
+    else maintainSchedule();
+  }
+  render();
+}
+
+/* ---------------- 渲染 ---------------- */
+const el = {
+  phase: document.getElementById("phase"),
+  time: document.getElementById("time"),
+  hint: document.getElementById("hint"),
+  prog: document.getElementById("prog"),
+  toggle: document.getElementById("toggle"),
+  skip: document.getElementById("skip"),
+  veil: document.getElementById("veil"),
+  veilNum: document.getElementById("veilNum"),
+  veilSub: document.getElementById("veilSub"),
+  stRounds: document.getElementById("stRounds"),
+  stMin: document.getElementById("stMin")
+};
+const R = 112, C = 2*Math.PI*R;
+el.prog.style.strokeDasharray = C.toFixed(2);
+el.prog.style.strokeDashoffset = C.toFixed(2);
+
+let lastTitle = "";
+
+function render(){
+  let timeMs = 0, label = "", hint = "", prog = 0;
+
+  switch(S.phase){
+    case "idle":
+      timeMs = focusMs(); label = "待开始"; prog = 0;
+      hint = "点「开始」进入第一轮";
+      break;
+    case "focus":
+      timeMs = S.focusTarget - S.focusUsed;
+      label = S.paused ? "已暂停" : "专注中";
+      prog = S.focusUsed / S.focusTarget;
+      hint = "第 " + S.round + " 轮 · 提示音随机待命";
+      break;
+    case "micro":
+      timeMs = S.microLeft; label = "微休息"; prog = S.focusUsed / S.focusTarget;
+      hint = "闭眼，什么都别做";
+      break;
+    case "brk":
+      timeMs = S.brkLeft; label = "大休息"; prog = 1 - S.brkLeft / S.brkTarget;
+      hint = "走开一下，别看手机";
+      break;
+    case "done":
+      timeMs = 0; label = "完成"; prog = 1;
+      hint = "今日已完成 " + stats.rounds + " 轮";
+      break;
+  }
+
+  el.phase.textContent = label;
+  el.time.textContent = fmt(timeMs);
+  el.hint.textContent = hint;
+  document.body.dataset.phase = S.phase;
+
+  const off = C * (1 - Math.min(1, Math.max(0, prog)));
+  el.prog.style.strokeDashoffset = off.toFixed(2);
+
+  el.toggle.textContent =
+    S.phase === "idle"  ? "开始" :
+    S.phase === "done"  ? "再来一轮" :
+    S.paused            ? "继续" : "暂停";
+
+  const canSkip = S.phase === "focus" || S.phase === "micro" || S.phase === "brk";
+  el.skip.disabled = !canSkip;
+  el.skip.textContent =
+    S.phase === "brk" ? "结束休息" :
+    S.phase === "micro" ? "跳过" : "提前结束";
+
+  // 闭眼遮罩
+  if(S.phase === "micro"){
+    el.veil.classList.add("show");
+    el.veilNum.textContent = Math.max(1, Math.ceil(S.microLeft/1000));
+    el.veilSub.textContent = S.paused ? "已暂停" : "让大脑重放刚才的内容";
+  }else{
+    el.veil.classList.remove("show");
+  }
+
+  el.stRounds.textContent = stats.rounds;
+  el.stMin.textContent = (Math.round(stats.minutes*10)/10).toFixed(0);
+
+  const title = (S.phase==="idle") ? "随机提示音 · 90-10-20"
+              : "[" + fmt(timeMs) + "] " + label + " · 随机提示音";
+  if(title !== lastTitle){ document.title = title; lastTitle = title; }
+}
+
+/* ---------------- 屏幕常亮 ---------------- */
+let wl = null;
+async function requestWake(){
+  try{
+    if("wakeLock" in navigator && document.visibilityState === "visible"){
+      wl = await navigator.wakeLock.request("screen");
+      wl.addEventListener("release", () => { wl = null; });
+    }
+  }catch(e){ /* 忽略 */ }
+}
+function releaseWake(){
+  try{ if(wl){ wl.release(); wl = null; } }catch(e){}
+}
+document.addEventListener("visibilitychange", () => {
+  if(document.visibilityState === "visible"){
+    // 不重置时钟：后台期间声音按音频时钟继续播，回来要对齐
+    if(!S.paused && S.phase !== "idle" && S.phase !== "done") requestWake();
+    if(actx && actx.state === "suspended"){ try{ actx.resume(); }catch(e){} }
+    if(S.phase === "focus" && !S.paused) scheduleAhead();
+    if(keepEl && keepEl.paused && CFG.keepalive !== false) keepEl.play().catch(()=>{});
+  }
+});
+
+/* ---------------- 设置绑定 ---------------- */
+const selCue = document.getElementById("selCue");
+const selSound = document.getElementById("selSound");
+const selFocus = document.getElementById("selFocus");
+const selBreak = document.getElementById("selBreak");
+const selMicro = document.getElementById("selMicro");
+const vol = document.getElementById("vol");
+const volVal = document.getElementById("volVal");
+const selNoise = document.getElementById("selNoise");
+const volNoise = document.getElementById("volNoise");
+const noiseVal = document.getElementById("noiseVal");
+const selKeep = document.getElementById("selKeep");
+const selRest = document.getElementById("selRest");
+
+function syncUI(){
+  selCue.value = CFG.cueMin + "," + CFG.cueMax;
+  if(!selCue.value) selCue.value = "3,5";
+  selSound.value = CFG.sound;
+  selFocus.value = String(CFG.focusMin);
+  selBreak.value = String(CFG.brkMin);
+  selMicro.value = String(CFG.microSec);
+  vol.value = String(Math.round(CFG.vol*100));
+  volVal.textContent = vol.value;
+  selNoise.value = CFG.noise || "off";
+  volNoise.value = String(Math.round((CFG.noiseVol||0)*100));
+  noiseVal.textContent = volNoise.value;
+  selKeep.value = (CFG.keepalive === false) ? "off" : "on";
+  selRest.value = CFG.restCue || "ticks";
+}
+syncUI();
+
+selCue.addEventListener("change", () => {
+  const p = selCue.value.split(",");
+  CFG.cueMin = parseFloat(p[0]); CFG.cueMax = parseFloat(p[1]);
+  if(S.phase === "focus" && !S.paused){
+    S.cues = buildCues(S.focusUsed);   // 从当前进度重新掷点
+    syncAudio();
+  }
+  saveCfg();
+});
+selSound.addEventListener("change", () => {
+  CFG.sound = selSound.value;
+  saveCfg();
+  if(NATIVE_AUDIO && NAT){ try{ NAT.setSound(CFG.sound, Math.round(CFG.vol*100)); }catch(e){} }
+  if(S.phase === "focus" && !S.paused && schedActive) scheduleAhead();  // 排程换成新音色
+  else if(!NATIVE_AUDIO) playCue();
+});
+vol.addEventListener("input", () => {
+  CFG.vol = Math.max(0.001, parseInt(vol.value,10)/100);
+  volVal.textContent = vol.value;
+  if(master) master.gain.value = CFG.vol;
+  if(NATIVE_AUDIO && NAT){ try{ NAT.setSound(CFG.sound, Math.round(CFG.vol*100)); }catch(e){} }
+  saveCfg();
+});
+selFocus.addEventListener("change", () => {
+  CFG.focusMin = parseInt(selFocus.value,10);
+  saveCfg();
+  if(S.phase === "idle" || S.phase === "done"){ S.focusTarget = focusMs(); render(); }
+});
+selBreak.addEventListener("change", () => { CFG.brkMin = parseInt(selBreak.value,10); saveCfg(); });
+selMicro.addEventListener("change", () => { CFG.microSec = parseInt(selMicro.value,10); saveCfg(); });
+
+selNoise.addEventListener("change", () => {
+  CFG.noise = selNoise.value;
+  saveCfg();
+  const idle = (S.phase === "idle" || S.phase === "done");
+  if(CFG.noise === "off"){
+    clearTimeout(previewTimer);
+    stopNoise(0.4);
+  }else if(idle){
+    // 空闲时切换音色：试听 3 秒
+    clearTimeout(previewTimer);
+    startNoise();
+    previewTimer = setTimeout(() => stopNoise(0.8), 3000);
+  }else{
+    syncNoise();
+  }
+});
+volNoise.addEventListener("input", () => {
+  CFG.noiseVol = Math.max(0.001, parseInt(volNoise.value,10)/100);
+  noiseVal.textContent = volNoise.value;
+  saveCfg();
+  if(nSrc) fadeNoise(noiseLevel(), 0.12);
+});
+
+selKeep.addEventListener("change", () => {
+  CFG.keepalive = (selKeep.value === "on");
+  saveCfg();
+  if(CFG.keepalive){ audio(); keepAlive(); } else { stopKeepAlive(); }
+});
+
+selRest.addEventListener("change", () => {
+  CFG.restCue = selRest.value;
+  saveCfg();
+  if(S.phase === "focus" && !S.paused) syncAudio();   // 立刻按新设置重排
+  else if(!NATIVE_AUDIO){ audio(); resumeNodes(actx.currentTime + 0.01); }
+});
+
+el.toggle.addEventListener("click", pauseToggle);
+el.skip.addEventListener("click", skipPhase);
+el.veil.addEventListener("click", () => {
+  if(S.phase === "micro"){ S.microLeft = 0; backToFocus(); }
+});
+document.getElementById("test").addEventListener("click", () => {
+  if(NATIVE_AUDIO && NAT){
+    try{ NAT.beep(CFG.sound, Math.round(CFG.vol*100)); }catch(e){}
+    return;
+  }
+  audio(); keepAlive(); playCue();
+});
+
+document.addEventListener("keydown", (e) => {
+  if(e.code === "Space"){ e.preventDefault(); pauseToggle(); }
+  if(e.code === "Escape"){ if(!el.skip.disabled) skipPhase(); }
+});
+
+render();
+</script>
+</body>
+</html>
