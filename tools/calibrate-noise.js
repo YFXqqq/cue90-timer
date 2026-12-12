@@ -1,4 +1,11 @@
-// 复算各音色“源噪声 → 滤波链 → LFO 均值”后的 RMS，求出统一响度所需的 trim
+#!/usr/bin/env node
+// 复算各音色“源噪声 → 滤波链 → LFO 均值”后的 RMS，求出统一响度所需的 trim。
+//
+// 注意：这里的 SPEC 是页面里 NOISE_SPEC 的镜像，改了后者就要同步这里，
+// 再把算出的 trim 写回 NOISE_SPEC。
+//
+// 用法：node tools/calibrate-noise.js
+
 const SR = 44100, DUR = 4, LEN = SR * DUR;
 
 function genBuffer(kind) {

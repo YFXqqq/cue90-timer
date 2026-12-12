@@ -89,8 +89,20 @@ cd android
 │  │  └─ TonePlayer.java           单例 SoundPool
 │  ├─ app/src/main/AndroidManifest.xml
 │  └─ gradle/wrapper/
+├─ tools/
+│  ├─ test-noise-engine.js         噪音引擎回归测试（无需浏览器）
+│  └─ calibrate-noise.js           八种音色的响度标定参考
 └─ LICENSE
 ```
+
+`tools/` 下的脚本是开发辅助，运行时不需要：
+
+```bash
+node tools/test-noise-engine.js   # 逐个音色启动引擎，检查 LFO / 嗡鸣 / 爆裂与报错
+node tools/calibrate-noise.js     # 复算滤波后 RMS，给出统一响度所需的 trim
+```
+
+前者用 Node 的 `vm` 直接执行页面里的 `<script>`（配 minimal DOM / AudioContext 桩），所以能验证真实代码而不是副本；后者是标定依据，改动 `NOISE_SPEC` 后需要同步再跑一次。
 
 ## 关键实现
 

@@ -1,8 +1,15 @@
-// 用 Node vm 执行页面真实脚本，逐个音色启动噪音引擎，检查是否报错与节点结构
+#!/usr/bin/env node
+// 噪音引擎回归测试：不启动浏览器，用 Node vm 执行页面里的真实 <script>，
+// 逐个音色启动引擎，检查是否抛错、LFO / 嗡鸣 / 爆裂是否按规格挂上。
+//
+// 用法：node tools/test-noise-engine.js
+
 const fs = require('fs');
+const path = require('path');
 const vm = require('vm');
 
-const html = fs.readFileSync('随机提示音.html', 'utf8');
+const ROOT = path.resolve(__dirname, '..');
+const html = fs.readFileSync(path.join(ROOT, '随机提示音.html'), 'utf8');
 const code = html.match(/<script>([\s\S]*?)<\/script>/)[1];
 
 function stubEl() {
