@@ -92,6 +92,7 @@ cd android
 ├─ tools/
 │  ├─ test-noise-engine.js         噪音引擎回归测试（无需浏览器）
 │  └─ calibrate-noise.js           八种音色的响度标定参考
+├─ CHANGELOG.md                    版本更新记录
 └─ LICENSE
 ```
 
@@ -127,6 +128,10 @@ node tools/calibrate-noise.js     # 复算滤波后 RMS，给出统一响度所�
 - 背景噪音是 Web Audio 实现，长时间后台可能被挂起；**提示音不受影响**（走原生服务）。
 - Release APK 使用调试证书签名，仅供侧载安装，不适合上架应用商店。
 - 项目已在构建层面与静态层面验证（资源打包、dex、清单、音频电平）；真机上的完整行为仍以设备实测为准。
+
+## 更新记录
+
+各版本的改动、修复与已知限制见 [CHANGELOG.md](CHANGELOG.md)。当前版本 **v1.2**（背景噪音 8 种）。
 
 ## 许可
 
