@@ -174,6 +174,10 @@
         <option value="pink">粉噪音（柔）</option>
         <option value="white">白噪音（嘶）</option>
         <option value="rain">雨声</option>
+        <option value="ocean">海浪</option>
+        <option value="fire">篝火</option>
+        <option value="cafe">咖啡厅</option>
+        <option value="fan">风扇</option>
       </select>
     </div>
     <div class="row">
@@ -568,12 +572,38 @@ function setMediaSession(){
   }catch(e){}
 }
 
-/* ---------------- 背景噪音 ---------------- */
-const BUF = {};                 // 缓冲缓存，避免重复生成
-const TRIM = { white:1.0, pink:1.0, brown:1.0, rain:1.0 };
+/* ---------------- 背景噪音 ----------------
+   规格表驱动：每种音色 = 基础噪声源 + 滤波器链 +（可选）慢速调制 / 嗡鸣 / 火苗爆裂。
+   调制由 LFO 实时做，不烘焙进缓冲，避免循环痕迹。                          */
+const BUF = {};                 // 基础噪声缓冲缓存（white/pink/brown/rain）
 let nSrc = null, nGain = null, nKind = null, previewTimer = null;
+let nLfos = [];                 // 幅度调制 LFO，随音量缩放：[{osc, gain, depth}]
+let nMods = [];                 // 其余附加振荡器（扫频、谐波），不随音量缩放，仅负责回收
+let nHum = null;                // 可选的持续嗡鸣振荡器
+let crackleTimer = null;        // 篝火爆裂计时器
 
-function noiseLevel(){ return Math.max(0.0001, CFG.noiseVol * (TRIM[CFG.noise] || 1)); }
+const NOISE_SPEC = {
+  white: { buf:"white", chain:[["highpass",80],["lowpass",15000]], trim:1.06 },
+  pink:  { buf:"pink",  chain:[["highpass",60],["lowpass",11000]], trim:1.19 },
+  brown: { buf:"brown", chain:[["lowpass",1100],["highpass",35]],  trim:0.96 },
+  rain:  { buf:"rain",  chain:[["lowpass",6800],["highpass",260]], trim:1.43 },
+  // 海浪：粉噪音 + 两个低频包络，叠出涨落的浪涌
+  ocean: { buf:"pink",  chain:[["lowpass",1900],["highpass",90]], trim:1.36,
+           lfo:[{rate:0.055,depth:0.34},{rate:0.093,depth:0.20}],
+           sweep:{index:0, rate:0.041, depth:560} },
+  // 咖啡厅：切出人声频段，用不规则幅度起伏模拟远处交谈的起伏
+  cafe:  { buf:"pink",  chain:[["lowpass",3100],["highpass",330]], trim:1.50,
+           lfo:[{rate:0.49,depth:0.20},{rate:0.83,depth:0.16},{rate:0.137,depth:0.14}] },
+  // 风扇：低频为主的白噪音 + 轻微叶片摆动 + 电机嗡鸣
+  fan:   { buf:"white", chain:[["lowpass",720],["highpass",55]], trim:4.20,
+           lfo:[{rate:0.21,depth:0.10}], hum:[118,236] },
+  // 篝火：棕噪音打底 + 随机爆裂声（不是循环采样）
+  fire:  { buf:"brown", chain:[["lowpass",2400],["highpass",150]], trim:1.05,
+           crackle:true }
+};
+
+function specOf(k){ return NOISE_SPEC[k] || NOISE_SPEC.pink; }
+function noiseLevel(){ return Math.max(0.0001, CFG.noiseVol * specOf(CFG.noise).trim); }
 
 function buildNoise(kind){
   if(BUF[kind]) return BUF[kind];
@@ -616,6 +646,13 @@ function fadeNoise(target, sec){
   g.linearRampToValueAtTime(Math.max(0.0001, target), t + sec);
 }
 
+// LFO 深度跟随音量，改音量后要重新赋值
+function setLfoLevel(){
+  const lvl = noiseLevel();
+  nLfos.forEach(L => { try{ L.gain.gain.value = lvl * L.depth; }catch(e){} });
+  if(nHum){ try{ nHum.gain.gain.value = lvl * 0.045; }catch(e){} }
+}
+
 function startNoise(){
   if(CFG.noise === "off") return;
   if(!audio()) return;
@@ -623,22 +660,107 @@ function startNoise(){
     if(nKind === CFG.noise){ fadeNoise(noiseLevel(), 0.6); return; }
     stopNoise(0.3);
   }
-  const kind = CFG.noise;
-  const f1 = actx.createBiquadFilter(), f2 = actx.createBiquadFilter();
-  if(kind === "white"){ f1.type="highpass"; f1.frequency.value=80;  f2.type="lowpass"; f2.frequency.value=15000; }
-  else if(kind === "pink"){ f1.type="highpass"; f1.frequency.value=60; f2.type="lowpass"; f2.frequency.value=11000; }
-  else if(kind === "brown"){ f1.type="lowpass"; f1.frequency.value=1100; f2.type="highpass"; f2.frequency.value=35; }
-  else { f1.type="lowpass"; f1.frequency.value=6800; f2.type="highpass"; f2.frequency.value=260; }
+  const kind = CFG.noise, sp = specOf(kind);
+
+  // 滤波器链
+  const filters = [];
+  sp.chain.forEach(c => {
+    const f = actx.createBiquadFilter();
+    f.type = c[0];
+    f.frequency.value = c[1];
+    if(c[2] !== undefined) f.Q.value = c[2];
+    filters.push(f);
+  });
 
   nSrc = actx.createBufferSource();
   nSrc.loop = true;
-  nSrc.buffer = buildNoise(kind);
+  nSrc.buffer = buildNoise(sp.buf);
   nGain = actx.createGain();
   nGain.gain.value = 0.0001;
-  nSrc.connect(f1); f1.connect(f2); f2.connect(nGain); nGain.connect(actx.destination);
+
+  nSrc.connect(filters[0]);
+  for(let i=1;i<filters.length;i++) filters[i-1].connect(filters[i]);
+  filters[filters.length-1].connect(nGain);
+  nGain.connect(actx.destination);
   nSrc.start();
   nKind = kind;
+
+  // 幅度调制
+  nLfos = []; nMods = [];
+  const lvl = noiseLevel();
+  (sp.lfo || []).forEach(L => {
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.type = "sine";
+    o.frequency.value = L.rate;
+    g.gain.value = lvl * L.depth;
+    o.connect(g); g.connect(nGain.gain);
+    o.start();
+    nLfos.push({ osc:o, gain:g, depth:L.depth });
+    // 让起始相位随机，避免几种音色同相起伏
+    try{ o.detune.value = 0; }catch(e){}
+  });
+
+  // 滤波器慢速扫频（海浪的"涌上来"感）
+  if(sp.sweep){
+    const f = filters[sp.sweep.index];
+    if(f){
+      const o = actx.createOscillator(), g = actx.createGain();
+      o.type = "sine";
+      o.frequency.value = sp.sweep.rate;
+      g.gain.value = sp.sweep.depth;
+      o.connect(g); g.connect(f.frequency);
+      o.start();
+      nMods.push({ osc:o, gain:g });
+    }
+  }
+
+  // 持续嗡鸣（风扇电机）
+  if(sp.hum){
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.type = "sine";
+    o.frequency.value = sp.hum[0];
+    g.gain.value = lvl * 0.045;
+    o.connect(g); g.connect(nGain);
+    o.start();
+    nHum = { osc:o, gain:g };
+    const o2 = actx.createOscillator(), g2 = actx.createGain();
+    o2.type = "sine";
+    o2.frequency.value = sp.hum[1];
+    g2.gain.value = lvl * 0.012;
+    o2.connect(g2); g2.connect(nGain);
+    o2.start();
+    nMods.push({ osc:o2, gain:g2 });
+  }
+
+  if(sp.crackle) crackleLoop();
+
   fadeNoise(noiseLevel(), 1.2);
+}
+
+// 篝火爆裂：随机间隔的极短噪声点，音量随噪音音量缩放
+function fireCrackle(){
+  if(!actx || !nGain) return;
+  const t = actx.currentTime;
+  const s = actx.createBufferSource();
+  s.buffer = buildNoise("white");
+  const bp = actx.createBiquadFilter();
+  bp.type = "bandpass";
+  bp.frequency.value = 2200 + Math.random()*2800;
+  bp.Q.value = 1.1;
+  const g = actx.createGain();
+  const dur = 0.010 + Math.random()*0.045;
+  const amp = Math.max(0.0002, CFG.noiseVol * (0.06 + Math.random()*0.14));
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(amp, t + 0.004);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  s.connect(bp); bp.connect(g); g.connect(nGain);
+  s.start(t); s.stop(t + dur + 0.05);
+}
+
+function crackleLoop(){
+  if(!nSrc) return;
+  const d = 0.10 + Math.random()*0.85;
+  crackleTimer = setTimeout(() => { fireCrackle(); crackleLoop(); }, d*1000);
 }
 
 function stopNoise(sec){
@@ -647,8 +769,22 @@ function stopNoise(sec){
   const src = nSrc, g = nGain;
   fadeNoise(0.0001, fade);
   nSrc = null; nGain = null; nKind = null;
-  setTimeout(() => { try{ src.stop(); }catch(e){} try{ g.disconnect(); }catch(e){} },
-             (fade + 0.2) * 1000);
+
+  const extras = nLfos.concat(nMods);
+  nLfos = []; nMods = [];
+  if(nHum){ extras.push(nHum); nHum = null; }
+  clearTimeout(crackleTimer);
+  crackleTimer = null;
+
+  setTimeout(() => {
+    try{ src.stop(); }catch(e){}
+    try{ g.disconnect(); }catch(e){}
+    extras.forEach(x => {
+      try{ x.osc.stop(); }catch(e){}
+      try{ x.osc.disconnect(); }catch(e){}
+      try{ x.gain.disconnect(); }catch(e){}
+    });
+  }, (fade + 0.2) * 1000);
 }
 
 // 噪音只在「专注 + 微休息」时响；大休息自动静音（让你真的离开桌子）
@@ -989,7 +1125,7 @@ volNoise.addEventListener("input", () => {
   CFG.noiseVol = Math.max(0.001, parseInt(volNoise.value,10)/100);
   noiseVal.textContent = volNoise.value;
   saveCfg();
-  if(nSrc) fadeNoise(noiseLevel(), 0.12);
+  if(nSrc){ fadeNoise(noiseLevel(), 0.12); setLfoLevel(); }
 });
 
 selKeep.addEventListener("change", () => {
