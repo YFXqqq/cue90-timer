@@ -21,11 +21,6 @@ function genBuffer(kind) {
       b1 = 0.96300 * b1 + w * 0.2965164;
       b2 = 0.57000 * b2 + w * 1.0526913;
       v = (b0 + b1 + b2 + w * 0.1848) * 0.11 * 0.9;
-      if (kind === 'rain') {
-        const t = i / SR;
-        const env = 0.66 + 0.19 * Math.sin(2 * Math.PI * 0.17 * t) + 0.12 * Math.sin(2 * Math.PI * 0.41 * t + 1.3);
-        v = v * env * 1.3;
-      }
     }
     d[i] = Math.max(-1, Math.min(1, v));
   }
@@ -62,7 +57,7 @@ const SPEC = {
   white: { buf: 'white', chain: [['highpass', 80], ['lowpass', 15000]], lfo: [] },
   pink:  { buf: 'pink',  chain: [['highpass', 60], ['lowpass', 11000]], lfo: [] },
   brown: { buf: 'brown', chain: [['lowpass', 1100], ['highpass', 35]], lfo: [] },
-  rain:  { buf: 'rain',  chain: [['lowpass', 6800], ['highpass', 260]], lfo: [] },
+  rain:  { buf: 'pink',  chain: [['lowpass', 6800], ['highpass', 260]], lfo: [0.29, 0.18] },
   ocean: { buf: 'pink',  chain: [['lowpass', 1900], ['highpass', 90]], lfo: [0.34, 0.20] },
   cafe:  { buf: 'pink',  chain: [['lowpass', 3100], ['highpass', 330]], lfo: [0.20, 0.16, 0.14] },
   fan:   { buf: 'white', chain: [['lowpass', 720], ['highpass', 55]], lfo: [0.10] },
